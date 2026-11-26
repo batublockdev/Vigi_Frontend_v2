@@ -18,6 +18,9 @@ export interface SidebarDecision {
   // Redis/BullMQ fields
   status?: string;
   txHash?: string | null;
+  // Valores de venta para calcular ganancia (take profit / stop-loss)
+  estimated_value?: string | null;
+  invested?: string | null;
 }
 
 interface DecisionsSidebarProps {
@@ -38,6 +41,8 @@ export const DecisionsSidebar: React.FC<DecisionsSidebarProps> = ({
         return <TrendingDown className="h-3.5 w-3.5 text-amber-600" />;
       case 'repay':
         return <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />;
+      case 'sell_profit':
+        return <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />;
       case 'withdraw':
         return <TrendingDown className="h-3.5 w-3.5 text-stone-400" />;
       default:
@@ -60,6 +65,16 @@ export const DecisionsSidebar: React.FC<DecisionsSidebarProps> = ({
       request_setup: 'NEEDS SETUP',
     };
     return labels[action?.toLowerCase()] || action?.toUpperCase() || 'UNKNOWN';
+  };
+
+  // Calcular ganancia de una venta (take profit o stop-loss)
+  const getSaleProfit = (dec: SidebarDecision) => {
+    const ev = parseFloat(dec.estimated_value || '');
+    const inv = parseFloat(dec.invested || '');
+    if (!isFinite(ev) || !isFinite(inv) || inv <= 0) return null;
+    const profit = ev - inv;
+    const pct = (profit / inv) * 100;
+    return { profit, pct };
   };
 
   const formatDate = (timestamp: string | number) => {
@@ -178,6 +193,26 @@ export const DecisionsSidebar: React.FC<DecisionsSidebarProps> = ({
                       )}
                     </div>
                   )}
+
+                  {/* Ganancia en ventas — badge verde para take profit */}
+                  {(() => {
+                    const sale = getSaleProfit(dec);
+                    if (!sale) return null;
+                    const isProfit = sale.profit >= 0;
+                    return (
+                      <div className={`inline-flex items-center gap-1.5 mb-3 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                        isProfit
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200/60'
+                      }`}>
+                        {isProfit ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                        <span>
+                          {isProfit ? 'PROFIT ' : 'LOSS '}
+                          {isProfit ? '+' : '−'}${Math.abs(sale.profit).toFixed(4)} ({isProfit ? '+' : '−'}{Math.abs(sale.pct).toFixed(2)}%)
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {/* Reason */}
                   <p className="text-xs text-ink-light leading-relaxed line-clamp-3 mb-3">

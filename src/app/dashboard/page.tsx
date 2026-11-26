@@ -126,6 +126,8 @@ export default function DashboardPage() {
   // Store raw on-chain assets separately so we can recalc when redisPrices arrive
   const [rawAssets, setRawAssets] = useState<any[]>([]);
   const [rawUsdt, setRawUsdt] = useState('0');
+  // Actividad del bot desde PostgreSQL (depositos, invests, take profits, stop-loss)
+  const [rawActivity, setRawActivity] = useState<any[]>([]);
 
   const fetchData = useCallback(
     async (isManual = false) => {
@@ -140,6 +142,16 @@ export default function DashboardPage() {
             const onChainAssets = portfolio.assets || [];
             setRawAssets(onChainAssets);
             setRawUsdt(portfolio.usdtBalance || '0');
+            // Actividad del vault desde DB — incluye take profits / stop-loss ejecutados
+            try {
+              const dashRes = await fetch(`/api/dashboard/${savedContract}`);
+              if (dashRes.ok) {
+                const dashJson = await dashRes.json();
+                setRawActivity(dashJson.activity || []);
+              }
+            } catch (e) {
+              console.error('Error fetching dashboard activity:', e);
+            }
             // Guardar config on-chain para SelectedTokens
             setTokenConfig(onChainAssets.map((a: any) => ({
               symbol: a.symbol,
@@ -247,7 +259,7 @@ export default function DashboardPage() {
       balances: { USDT: rawUsdt },
       decisions: [],
       trades: [],
-      botActivity: [],
+      botActivity: rawActivity,
       positions: positionsWithValues,
       stats: {
         totalActivities: 0,
@@ -256,7 +268,7 @@ export default function DashboardPage() {
       },
       totalPortfolioValue,
     });
-  }, [rawAssets, redisPrices, rawUsdt, contractAddress]);
+  }, [rawAssets, redisPrices, rawUsdt, rawActivity, contractAddress]);
 
   const {
     botState,
@@ -279,6 +291,15 @@ export default function DashboardPage() {
   const totalInvestedUSD = portfolioPositions.reduce((sum: number, p: any) => sum + (p.investedNum || parseFloat(p.invested) || 0), 0);
   const totalGainAmountUSD = tokensValueUSD - totalInvestedUSD;
   const totalGainPercent = totalInvestedUSD > 0 ? (totalGainAmountUSD / totalInvestedUSD) * 100 : 0;
+
+  // Métricas realizadas: ventas ejecutadas (take profits / stop-loss) desde la actividad del bot
+  const sales = (botActivity as any[]).filter((a: any) =>
+    ['SELL_PROFIT', 'SELL_ALL'].includes((a.action || '').toUpperCase()) && a.estimated_value && a.invested
+  );
+  const realizedProfitUSD = sales.reduce((sum: number, s: any) => sum + (parseFloat(s.estimated_value) - parseFloat(s.invested)), 0);
+  // Invertido = capital en posiciones activas (el invested de una venta ya está incluido aquí)
+  const totalInvestedLabeledUSD = totalInvestedUSD;
+  const realizationsCount = sales.length;
 
   // Latest decision for CashReserve — always the most recent, including hold
   const latestDecision = decisions[0] || null;
@@ -346,7 +367,10 @@ export default function DashboardPage() {
             cashValue={walletUsdtUSD}
             totalGainAmount={totalGainAmountUSD}
             totalGainPercent={totalGainPercent}
-            showPerformance={totalInvestedUSD > 0}
+            totalInvestedLabeled={totalInvestedLabeledUSD}
+            realizedProfit={realizedProfitUSD}
+            realizationsCount={realizationsCount}
+            showPerformance={totalInvestedUSD > 0 || realizationsCount > 0}
             onAddFunds={() => setIsInvestModalOpen(true)}
             activeTokens={portfolioPositions.map((p: any) => p.asset_symbol).filter(Boolean)}
             aiAgentPct={distribution.aiAgentPct}
@@ -477,11 +501,13 @@ export default function DashboardPage() {
                   timestamp: a.timestamp,
                   action: a.action,
                   asset: a.asset_symbol || a.asset,
-                  amount: a.balance || a.estimated_value,
+                  amount: a.action?.toUpperCase() === 'SELL_PROFIT' ? (a.estimated_value || a.balance) : (a.balance || a.estimated_value),
                   reason: a.reason || '',
                   confidence: a.confidence || 0,
                   level: 'bot',
                   executed: a.tx_hash ? 1 : 0,
+                  estimated_value: a.estimated_value,
+                  invested: a.invested,
                   result: '',
                   tx_hash: a.tx_hash,
                 })),

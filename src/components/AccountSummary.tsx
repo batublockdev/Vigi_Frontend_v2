@@ -9,6 +9,10 @@ interface AccountSummaryProps {
   cashValue: number;
   totalGainAmount: number;
   totalGainPercent: number;
+  // Métricas realizadas (ventas ejecutadas)
+  totalInvestedLabeled?: number;
+  realizedProfit?: number;
+  realizationsCount?: number;
   showPerformance?: boolean;
   onAddFunds: () => void;
   activeTokens?: string[];
@@ -23,6 +27,9 @@ export const AccountSummary: React.FC<AccountSummaryProps> = ({
   cashValue,
   totalGainAmount,
   totalGainPercent,
+  totalInvestedLabeled = 0,
+  realizedProfit = 0,
+  realizationsCount = 0,
   showPerformance = true,
   onAddFunds,
   activeTokens = [],
@@ -72,7 +79,8 @@ export const AccountSummary: React.FC<AccountSummaryProps> = ({
 
           {/* Performance pill or Live badge */}
           {showPerformance ? (
-            <div className="flex items-center gap-3 mt-1">
+            <div className="flex flex-col gap-2 mt-1">
+              <div className="flex items-center gap-3">
               <span
                 className={`inline-flex items-center text-xs font-semibold rounded-full px-3 py-1 ${
                   isPositive
@@ -81,11 +89,37 @@ export const AccountSummary: React.FC<AccountSummaryProps> = ({
                 }`}
                 style={{ fontFamily: 'var(--font-inter)' }}
               >
-                {isPositive ? '↑' : '↓'} {isPositive ? '+' : ''}
-                {totalGainPercent.toFixed(2)}%
-                <span className="mx-1.5 opacity-40">·</span>
                 {isPositive ? '+' : '−'}${Math.abs(totalGainAmount).toFixed(4)}
               </span>
+              </div>
+
+              {/* Métricas de inversión y ganancia realizada */}
+              {(totalInvestedLabeled > 0 || realizationsCount > 0) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {totalInvestedLabeled > 0 && (
+                    <span
+                      className="inline-flex items-center rounded-full bg-stone-100 px-3 py-1 text-[11px] font-medium text-[#0C1424] border border-stone-200/60"
+                      style={{ fontFamily: 'var(--font-inter)' }}
+                    >
+                      Invertido: ${totalInvestedLabeled.toFixed(2)}
+                    </span>
+                  )}
+                  {realizationsCount > 0 && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold border ${
+                        realizedProfit >= 0
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60'
+                          : 'bg-rose-50 text-rose-700 border-rose-200/60'
+                      }`}
+                      style={{ fontFamily: 'var(--font-inter)' }}
+                    >
+                      {realizedProfit >= 0 ? '↑' : '↓'} Ganancia realizada: {realizedProfit >= 0 ? '+' : '−'}${Math.abs(realizedProfit).toFixed(4)}
+                      <span className="opacity-40">·</span>
+                      {realizationsCount} take profit{realizationsCount !== 1 ? 's' : ''}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <span

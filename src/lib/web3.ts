@@ -158,6 +158,22 @@ export const VAULT_DEPOSIT_ABI = parseAbi([
   'function depositAsset(address _token, uint256 _amount, bytes _path) external',
 ]);
 
+export const VAULT_WITHDRAW_ABI = parseAbi([
+  'function withdrawAssetUsdt(uint256 _amount) external',
+  'function withdrawAsset(address _token) external',
+]);
+
+export const VAULT_MANAGE_ABI = parseAbi([
+  'function updateAllocation(address _token, uint256 _newAllocationBps) external',
+  'function updateRiskConfig(address _token, uint256 _stopLossBps, uint256 _takeProfitBps) external',
+  'function SellAssetOwner(address _token) external',
+]);
+
+/** ABI para agregar/reemplazar assets en el StockWallet */
+export const VAULT_ADD_ASSET_ABI = parseAbi([
+  'function addAsset((address token,(uint256 allocationBps,uint16 stopLossBps,uint16 takeProfitBps) configs) _tokenToAdd, address _oldToken) external',
+]);
+
 /**
  * Creates a Viem WalletClient using injected window.ethereum / MetaMask
  */

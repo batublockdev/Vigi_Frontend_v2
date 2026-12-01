@@ -182,7 +182,7 @@ export const DecisionsSidebar: React.FC<DecisionsSidebarProps> = ({
                   {(dec.amount || dec.asset) && (
                     <div className="flex items-baseline gap-2 mb-2">
                       {dec.amount && (
-                        <span className="font-serif-display text-lg font-medium text-[#0C1424]">
+                        <span className="font-serif-display font-sans-display text-lg font-medium text-[#0C1424]">
                           {dec.amount}
                         </span>
                       )}

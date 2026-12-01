@@ -15,6 +15,11 @@ interface AccountSummaryProps {
   realizationsCount?: number;
   showPerformance?: boolean;
   onAddFunds: () => void;
+  /** Habilita el botón Withdraw (requiere vault + balance USDT > 0) */
+  onWithdraw?: () => void;
+  canWithdraw?: boolean;
+  /** Abre el modal de gestión del portafolio */
+  onManage?: () => void;
   activeTokens?: string[];
   /** % asignado al AI adgent según el contrato (0 = sin capital autónomo) */
   aiAgentPct?: number;
@@ -32,6 +37,9 @@ export const AccountSummary: React.FC<AccountSummaryProps> = ({
   realizationsCount = 0,
   showPerformance = true,
   onAddFunds,
+  onWithdraw,
+  canWithdraw = false,
+  onManage,
   activeTokens = [],
   aiAgentPct = 20,
 }) => {
@@ -65,7 +73,7 @@ export const AccountSummary: React.FC<AccountSummaryProps> = ({
           <div className="flex items-baseline gap-3">
             <span
               className="text-5xl tracking-tight text-[#0C1424]"
-              style={{ fontFamily: 'var(--font-playfair)', fontWeight: 600 }}
+              style={{ fontFamily: 'var(--font-inter)', fontWeight: 600 }}
             >
               ${totalBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
@@ -139,14 +147,37 @@ export const AccountSummary: React.FC<AccountSummaryProps> = ({
           </p>
         </div>
 
-        {/* Add Funds button */}
-        <button
-          onClick={onAddFunds}
-          className="self-start sm:self-auto rounded-2xl bg-[#0C1424] px-6 py-3 text-white text-xs font-semibold transition hover:bg-[#0C1424]/90 active:scale-[0.97]"
-          style={{ fontFamily: 'var(--font-inter)' }}
-        >
-          + Add Funds
-        </button>
+        {/* Add Funds + Withdraw buttons */}
+        <div className="flex flex-col sm:flex-row gap-2 self-start sm:self-auto">
+          <button
+            onClick={onAddFunds}
+            className="rounded-2xl bg-[#0C1424] px-6 py-3 text-white text-xs font-semibold transition hover:bg-[#0C1424]/90 active:scale-[0.97]"
+            style={{ fontFamily: 'var(--font-inter)' }}
+          >
+            + Add Funds
+          </button>
+          {onWithdraw && (
+            <button
+              onClick={onWithdraw}
+              disabled={!canWithdraw}
+              title={canWithdraw ? 'Retirar USDT del vault' : 'Requiere vault con balance USDT'}
+              className="rounded-2xl bg-white border border-stone-200/60 px-6 py-3 text-[#0C1424] text-xs font-semibold transition hover:bg-stone-50 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ fontFamily: 'var(--font-inter)' }}
+            >
+              ↑ Withdraw USDT
+            </button>
+          )}
+          {onManage && (
+            <button
+              onClick={onManage}
+              title="Allocation, Stop-Loss/Take-Profit y ventas"
+              className="rounded-2xl bg-white border border-stone-200/60 px-6 py-3 text-[#0C1424] text-xs font-semibold transition hover:bg-stone-50 active:scale-[0.97]"
+              style={{ fontFamily: 'var(--font-inter)' }}
+            >
+              ⚙ Manage
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ── Allocation Section ────────────────────────────────────── */}
@@ -207,7 +238,7 @@ export const AccountSummary: React.FC<AccountSummaryProps> = ({
             </div>
             <div
               className="mt-4 text-3xl text-[#0C1424]"
-              style={{ fontFamily: 'var(--font-playfair)', fontWeight: 600 }}
+              style={{ fontFamily: 'var(--font-inter)', fontWeight: 600 }}
             >
               ${tokensValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
@@ -241,7 +272,7 @@ export const AccountSummary: React.FC<AccountSummaryProps> = ({
             </div>
             <div
               className="mt-4 text-3xl text-[#0C1424]"
-              style={{ fontFamily: 'var(--font-playfair)', fontWeight: 600 }}
+              style={{ fontFamily: 'var(--font-inter)', fontWeight: 600 }}
             >
               ${reserveValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
@@ -273,7 +304,7 @@ export const AccountSummary: React.FC<AccountSummaryProps> = ({
             </div>
             <div
               className="mt-4 text-3xl text-[#0C1424]"
-              style={{ fontFamily: 'var(--font-playfair)', fontWeight: 600 }}
+              style={{ fontFamily: 'var(--font-inter)', fontWeight: 600 }}
             >
               ${cashValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>

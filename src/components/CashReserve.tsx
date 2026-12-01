@@ -99,7 +99,7 @@ export const CashReserve: React.FC<CashReserveProps> = ({ aave, accountAddress, 
           </div>
           <div className="space-y-3">
             <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="font-serif-display text-2xl font-medium text-[#0C1424]">
+              <h2 className="font-serif-display font-sans-display text-2xl font-medium text-[#0C1424]">
                 Vigi Autonomous Capital
               </h2>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2540EB]/5 border border-[#2540EB]/10 px-3 py-1 text-[10px] font-bold tracking-wider text-[#2540EB] uppercase">
@@ -167,7 +167,7 @@ export const CashReserve: React.FC<CashReserveProps> = ({ aave, accountAddress, 
             Vigi Managed Capital
           </span>
           <div className="mt-6 flex items-baseline gap-2">
-            <span className="text-4xl font-medium text-[#0C1424]" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <span className="text-4xl font-medium text-[#0C1424]" style={{ fontFamily: 'var(--font-inter)' }}>
               ${collateralValueUSD.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
             <span className="text-xs font-medium text-[#6B7280]" style={{ fontFamily: 'var(--font-inter)' }}>USD</span>
@@ -182,7 +182,7 @@ export const CashReserve: React.FC<CashReserveProps> = ({ aave, accountAddress, 
             Current Vigi Placement
           </span>
           <div className="mt-6 flex items-baseline gap-2">
-            <span className="text-xl font-medium text-[#0C1424]" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <span className="text-xl font-medium text-[#0C1424]" style={{ fontFamily: 'var(--font-inter)' }}>
               {tokenBalances && parseFloat(tokenBalances.aCelUSDT) > 0 ? 'Aave V3 · USDT' : 'Liquid USDT'}
             </span>
           </div>
@@ -198,7 +198,7 @@ export const CashReserve: React.FC<CashReserveProps> = ({ aave, accountAddress, 
             Debt &amp; Loans
           </span>
           <div className="mt-6 flex items-baseline gap-2">
-            <span className="text-4xl font-medium text-[#0C1424]" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <span className="text-4xl font-medium text-[#0C1424]" style={{ fontFamily: 'var(--font-inter)' }}>
               ${debtValueUSD.toFixed(2)}
             </span>
             <span className="text-xs font-medium text-[#6B7280]" style={{ fontFamily: 'var(--font-inter)' }}>USD</span>
@@ -213,7 +213,7 @@ export const CashReserve: React.FC<CashReserveProps> = ({ aave, accountAddress, 
             Vigi Autonomy Status
           </span>
           <div className="mt-6 flex items-baseline gap-2">
-            <span className="text-2xl font-medium text-[#2540EB]" style={{ fontFamily: 'var(--font-playfair)' }}>
+            <span className="text-2xl font-medium text-[#2540EB]" style={{ fontFamily: 'var(--font-inter)' }}>
               {accountAddress ? 'Active' : 'Unavailable'}
             </span>
           </div>
@@ -252,7 +252,7 @@ export const CashReserve: React.FC<CashReserveProps> = ({ aave, accountAddress, 
                 {(latestDecision.amount || latestDecision.asset) && (
                   <div className="flex items-baseline gap-2 mb-3">
                     {latestDecision.amount && (
-                      <span className="font-serif-display text-2xl font-medium text-white">
+                      <span className="font-serif-display font-sans-display text-2xl font-medium text-white">
                         {latestDecision.amount}
                       </span>
                     )}

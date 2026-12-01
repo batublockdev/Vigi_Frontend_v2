@@ -2,13 +2,15 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { LogOut } from 'lucide-react';
+import { LogOut, Play, Pause } from 'lucide-react';
 import { AccountSummary } from '@/components/AccountSummary';
 import { SelectedTokens } from '@/components/SelectedTokens';
 import { CashReserve } from '@/components/CashReserve';
 import { AiActivity } from '@/components/AiActivity';
 import { ProtectionLog } from '@/components/ProtectionLog';
 import { InvestModal } from '@/components/InvestModal';
+import { WithdrawModal } from '@/components/WithdrawModal';
+import { VaultManageModal } from '@/components/VaultManageModal';
 import { DecisionsSidebar } from '@/components/DecisionsSidebar';
 
 export default function DashboardPage() {
@@ -16,6 +18,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [isInvestModalOpen, setIsInvestModalOpen] = useState<boolean>(false);
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState<boolean>(false);
+  const [isManageModalOpen, setIsManageModalOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'tokens' | 'reserve' | 'audit'>('overview');
   const [contractAddress, setContractAddress] = useState<string | null>(null);
   const [tokenConfig, setTokenConfig] = useState<any[]>([]);
@@ -27,6 +31,9 @@ export default function DashboardPage() {
   // Redis decisions (invest executions from BullMQ)
   const [redisDecisions, setRedisDecisions] = useState<any[]>([]);
   const [redisPrices, setRedisPrices] = useState<any[]>([]);
+  // Estado de pausa del bot (contract_runtime_state.pause_until)
+  const [botPaused, setBotPaused] = useState<boolean>(false);
+  const [resuming, setResuming] = useState<boolean>(false);
 
   // ---- Logout: limpiar sesión local + desconectar wallet ----
   const handleLogout = useCallback(async () => {
@@ -148,6 +155,9 @@ export default function DashboardPage() {
               if (dashRes.ok) {
                 const dashJson = await dashRes.json();
                 setRawActivity(dashJson.activity || []);
+                if (dashJson.wallet) {
+                  setBotPaused(!!dashJson.wallet.isPaused);
+                }
               }
             } catch (e) {
               console.error('Error fetching dashboard activity:', e);
@@ -188,6 +198,52 @@ export default function DashboardPage() {
     [contractAddress]
   );
 
+  // ---- Pausar / reanudar bot (toggle manual) ----
+  const handleTogglePause = useCallback(async () => {
+    const savedContract = contractAddress || (typeof window !== 'undefined' ? localStorage.getItem('stockWalletAddress') : null);
+    if (!savedContract) return;
+    setResuming(true);
+    try {
+      const res = await fetch('/api/pause/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contractAddress: savedContract }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setBotPaused(!!json.isPaused);
+        fetchData(true);
+      }
+    } catch (err) {
+      console.error('Error toggling pause:', err);
+    } finally {
+      setResuming(false);
+    }
+  }, [contractAddress, fetchData]);
+
+  // ---- Reactivar bot pausado por stop-loss ----
+  const handleResume = useCallback(async () => {
+    const savedContract = contractAddress || (typeof window !== 'undefined' ? localStorage.getItem('stockWalletAddress') : null);
+    if (!savedContract) return;
+    setResuming(true);
+    try {
+      const res = await fetch('/api/pause/resume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contractAddress: savedContract }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setBotPaused(false);
+        fetchData(true);
+      }
+    } catch (err) {
+      console.error('Error resuming bot:', err);
+    } finally {
+      setResuming(false);
+    }
+  }, [contractAddress, fetchData]);
+
   useEffect(() => {
     if (contractAddress) {
       fetchData();
@@ -215,7 +271,6 @@ export default function DashboardPage() {
     if (rawAssets.length === 0) return;
 
     const positionsWithValues = rawAssets
-      .filter((a: any) => parseFloat(a.balance) > 0)
       .map((a: any) => {
         const snap = redisPrices.find((p: any) => p.tokenIn?.toLowerCase() === a.address?.toLowerCase());
         let estimatedValue = 0;
@@ -292,10 +347,17 @@ export default function DashboardPage() {
   const totalGainAmountUSD = tokensValueUSD - totalInvestedUSD;
   const totalGainPercent = totalInvestedUSD > 0 ? (totalGainAmountUSD / totalInvestedUSD) * 100 : 0;
 
-  // Métricas realizadas: ventas ejecutadas (take profits / stop-loss) desde la actividad del bot
-  const sales = (botActivity as any[]).filter((a: any) =>
-    ['SELL_PROFIT', 'SELL_ALL'].includes((a.action || '').toUpperCase()) && a.estimated_value && a.invested
-  );
+  // Métricas realizadas: ventas ejecutadas (take profits / stop-loss) desde la actividad del bot.
+  // El bot registra 2 filas por evento: "triggered" (sin tx_hash) y "executed" (con tx_hash).
+  // Solo contamos las ejecutadas (con tx_hash) y deduplicamos por tx para no sumar dobles.
+  const sales = (botActivity as any[])
+    .filter((a: any) =>
+      ['SELL_PROFIT', 'SELL_ALL'].includes((a.action || '').toUpperCase()) &&
+      a.tx_hash && a.estimated_value && a.invested
+    )
+    .filter((a: any, i: number, arr: any[]) =>
+      arr.findIndex((x: any) => x.tx_hash === a.tx_hash) === i
+    );
   const realizedProfitUSD = sales.reduce((sum: number, s: any) => sum + (parseFloat(s.estimated_value) - parseFloat(s.invested)), 0);
   // Invertido = capital en posiciones activas (el invested de una venta ya está incluido aquí)
   const totalInvestedLabeledUSD = totalInvestedUSD;
@@ -348,6 +410,22 @@ export default function DashboardPage() {
               <span className="text-stone-300">/</span>
               <span className="text-[#0C1424]">Dashboard</span>
             </div>
+            <div className="flex items-center gap-2">
+            {/* Toggle pausar/reanudar bot — siempre visible */}
+            <button
+              onClick={handleTogglePause}
+              disabled={resuming}
+              className={`mr-2 flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] font-medium transition active:scale-95 disabled:opacity-60 ${
+                botPaused
+                  ? 'border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
+              }`}
+              style={{ fontFamily: 'var(--font-inter)' }}
+              title={botPaused ? 'Reanudar la ejecución del bot' : 'Pausar la ejecución del bot (detiene stop-loss y trades)'}
+            >
+              {botPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              {resuming ? 'Actualizando...' : botPaused ? 'Reactivar trading' : 'Pausar trading'}
+            </button>
             <button
               onClick={handleLogout}
               className="flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-[11px] font-medium text-stone-500 transition hover:bg-stone-50 hover:text-stone-700 active:scale-95"
@@ -357,6 +435,7 @@ export default function DashboardPage() {
               <LogOut className="h-3.5 w-3.5" />
               Log out
             </button>
+            </div>
           </div>
 
           {/* Account Summary */}
@@ -372,6 +451,9 @@ export default function DashboardPage() {
             realizationsCount={realizationsCount}
             showPerformance={totalInvestedUSD > 0 || realizationsCount > 0}
             onAddFunds={() => setIsInvestModalOpen(true)}
+            onWithdraw={() => setIsWithdrawModalOpen(true)}
+            canWithdraw={!!contractAddress && parseFloat(rawUsdt) > 0}
+            onManage={() => setIsManageModalOpen(true)}
             activeTokens={portfolioPositions.map((p: any) => p.asset_symbol).filter(Boolean)}
             aiAgentPct={distribution.aiAgentPct}
           />
@@ -556,6 +638,33 @@ export default function DashboardPage() {
         tokenConfig={tokenConfig}
         distribution={distribution}
         vaultAddress={contractAddress || null}
+      />
+
+      <WithdrawModal
+        isOpen={isWithdrawModalOpen}
+        onClose={() => setIsWithdrawModalOpen(false)}
+        vaultAddress={contractAddress}
+        vaultUsdtBalance={rawUsdt}
+        onSuccess={() => {
+          // Refrescar balances on-chain tras el retiro
+          fetchData(false);
+        }}
+      />
+
+      <VaultManageModal
+        isOpen={isManageModalOpen}
+        onClose={() => setIsManageModalOpen(false)}
+        vaultAddress={contractAddress}
+        assets={rawAssets.map((a: any) => ({
+          address: a.address,
+          symbol: a.symbol,
+          allocationPct: a.allocationPct,
+          stopLossPct: a.stopLossPct,
+          takeProfitPct: a.takeProfitPct,
+          balance: a.balance,
+        }))}
+        usdtBalance={rawUsdt}
+        onDone={() => fetchData(false)}
       />
 
       {/* Footer */}

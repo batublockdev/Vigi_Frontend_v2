@@ -70,7 +70,7 @@ export const InvestModal: React.FC<InvestModalProps> = ({
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [walletError, setWalletError] = useState<string | null>(null);
 
-  // Deposit Token Selection (USDT, USDC — BSC)
+  // Deposit Token Selection (USDT — BSC)
   const [selectedToken, setSelectedToken] = useState<SupportedDepositToken>('USDT');
   const [tokenBalance, setTokenBalance] = useState<number | null>(null);
   const [isCheckingBalance, setIsCheckingBalance] = useState<boolean>(false);
@@ -87,12 +87,17 @@ export const InvestModal: React.FC<InvestModalProps> = ({
   const [depositTxHash, setDepositTxHash] = useState<string | null>(null);
   const [depositError, setDepositError] = useState<string | null>(null);
 
+  // Pantalla informativa previa: contrato, red, token y exchanges recomendados
+  const [showFundInfo, setShowFundInfo] = useState<boolean>(true);
+  const [copied, setCopied] = useState<boolean>(false);
+
   // Reset deposit state on modal close or amount/token change
   useEffect(() => {
     if (!isOpen) {
       setDepositStatus('idle');
       setDepositTxHash(null);
       setDepositError(null);
+      setShowFundInfo(true);
     }
   }, [isOpen]);
 
@@ -436,8 +441,145 @@ export const InvestModal: React.FC<InvestModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto" style={{ fontFamily: 'var(--font-inter)' }}>
       <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl animate-in fade-in zoom-in-95 duration-150 my-6">
+        {/* PANTALLA INFORMATIVA — Before you add funds */}
+        {showFundInfo ? (
+          <div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Add Funds to AI Portfolio
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Deposit information before you continue
+                </p>
+              </div>
+              <button
+                onClick={onClose}
+                className="text-slate-400 hover:text-slate-700 text-base font-bold p-1 transition"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {/* CONTRACT ADDRESS */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    1. Vault Contract
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    BNB Chain
+                  </span>
+                </div>
+                {vaultAddress && vaultAddress !== '0x0000000000000000000000000000000000000000' ? (
+                  <div className="flex items-center gap-2">
+                    <code
+                      className="flex-1 font-mono text-[11px] font-bold text-slate-800 break-all bg-white border border-slate-200 rounded-lg px-2 py-1.5"
+                    >
+                      {vaultAddress}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(vaultAddress);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 2000);
+                      }}
+                      className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                        copied
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                      }`}
+                    >
+                      {copied ? 'Copied ✓' : 'Copy'}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-amber-700 font-medium">
+                    Vault address not configured yet — contact support before depositing.
+                  </p>
+                )}
+                <p className="mt-1.5 text-[10px] text-slate-500 leading-relaxed">
+                  This is the smart contract that receives your funds. The AI agent invests inside the vault — never sends funds to personal wallets.
+                </p>
+              </div>
+
+              {/* NETWORK + TOKEN */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
+                    2. Network
+                  </span>
+                  <span className="text-xs font-extrabold text-slate-900">BNB Chain</span>
+                  <span className="block mt-0.5 text-[10px] text-slate-500 font-mono">Chain ID: 56</span>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
+                    3. Accept Token
+                  </span>
+                  <span className="text-xs font-extrabold text-slate-900">USDT</span>
+                  <span className="block mt-0.5 text-[10px] text-slate-500">BEP-20 standard</span>
+                </div>
+              </div>
+
+              {/* IMPORTANT WARNINGS */}
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block mb-1">
+                  ⚠️ Important
+                </span>
+                <ul className="text-[11px] text-amber-900 space-y-1 list-disc pl-4">
+                  <li>Send <strong>only USDT on BNB Chain (BEP-20)</strong>. Other networks or tokens will be lost.</li>
+                  <li>The vault contract controls the funds — verify the address before any transfer.</li>
+                  <li>Minimum recommended: 10 USDT.</li>
+                </ul>
+              </div>
+
+              {/* EXCHANGES RECOMENDADOS */}
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+                  4. Buy USDT on an exchange
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href="https://www.binance.com/en/how-to-buy/usdt"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] px-3 py-1.5 transition active:scale-95"
+                  >
+                    Buy on Binance ↗
+                  </a>
+                  <a
+                    href="https://www.ripio.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] px-3 py-1.5 transition active:scale-95"
+                  >
+                    Buy on Ripio (PSE/PIX) ↗
+                  </a>
+                  <span className="inline-flex items-center rounded-lg bg-slate-100 text-slate-600 font-bold text-[11px] px-3 py-1.5">
+                    Also: Binance P2P, Bybit, Bitso
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[10px] text-slate-500 leading-relaxed">
+                  After buying, withdraw USDT via BNB Chain (BEP-20) to the vault contract above, or connect MetaMask and deposit on-chain in the next step.
+                </p>
+              </div>
+
+              {/* CONTINUE BUTTON */}
+              <button
+                type="button"
+                onClick={() => setShowFundInfo(false)}
+                className="w-full flex items-center justify-center rounded-xl py-2.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition active:scale-98"
+              >
+                I understand — Continue to deposit →
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
@@ -531,19 +673,6 @@ export const InvestModal: React.FC<InvestModalProps> = ({
                 <span className="text-xs font-bold">USDT</span>
               </button>
 
-              {/* USDC */}
-              <button
-                type="button"
-                onClick={() => setSelectedToken('USDC')}
-                className={`flex items-center justify-center gap-1.5 p-2 rounded-xl border transition ${
-                  selectedToken === 'USDC'
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-950 font-bold shadow-xs'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <UsdcLogo className="h-4 w-4" />
-                <span className="text-xs font-bold">USDC</span>
-              </button>
             </div>
           </div>
 
@@ -835,6 +964,8 @@ export const InvestModal: React.FC<InvestModalProps> = ({
             </button>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

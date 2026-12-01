@@ -122,7 +122,7 @@ export const ProtectionLog: React.FC = () => {
             </p>
             <h2
               className="text-xl font-bold text-[#0C1424]"
-              style={{ fontFamily: 'var(--font-playfair)' }}
+              style={{ fontFamily: 'var(--font-inter)' }}
             >
               Critical Events &amp; Protection Log
             </h2>
@@ -177,7 +177,7 @@ export const ProtectionLog: React.FC = () => {
               <span className="h-2.5 w-2.5 rounded-full bg-[#2540EB] inline-block mb-2 animate-pulse" />
               <p
                 className="font-bold text-[#0C1424] text-base"
-                style={{ fontFamily: 'var(--font-playfair)' }}
+                style={{ fontFamily: 'var(--font-inter)' }}
               >
                 All Positions Monitored &amp; Protected
               </p>

@@ -79,7 +79,7 @@ export const AiActivity: React.FC<AiActivityProps> = ({ decisions }) => {
         <div className="space-y-1.5">
           <h2
             className="text-xl font-bold tracking-tight text-[#0C1424]"
-            style={{ fontFamily: 'var(--font-playfair)' }}
+            style={{ fontFamily: 'var(--font-inter)' }}
           >
             What Vigi Did
           </h2>

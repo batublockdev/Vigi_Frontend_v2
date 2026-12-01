@@ -136,7 +136,7 @@ export const SelectedTokens: React.FC<SelectedTokensProps> = ({
         <div className="space-y-1">
           <h2
             className="text-lg font-bold text-[#0C1424]"
-            style={{ fontFamily: 'var(--font-playfair)' }}
+            style={{ fontFamily: 'var(--font-inter)' }}
           >
             Selected Tokens &amp; Safety Limits
           </h2>

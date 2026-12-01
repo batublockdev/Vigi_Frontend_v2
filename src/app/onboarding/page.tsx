@@ -106,6 +106,8 @@ const [deploymentTx, setDeploymentTx] = useState<string | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(false); // blocks auto-save during load
+  const [liquidityMap, setLiquidityMap] = useState<Record<string, { liquidityUsd: number; dex: string; pair: string | null; poolLiquid: boolean }>>({});
+  const [isLoadingLiquidity, setIsLoadingLiquidity] = useState(false);
   const TOKENS_PER_PAGE = 8;
   const RISK_PER_PAGE = 6;
 
@@ -295,6 +297,30 @@ const [deploymentTx, setDeploymentTx] = useState<string | null>(null);
   }, [loadProfile]);
 
   const selectedTokenObjs = ALL_TOKENS.filter(t => selectedTokens.includes(t.symbol));
+
+  // ---- Liquidez dinámica: consulta DexScreener al entrar al step 4 y al cambiar a "Ver todos" ----
+  const fetchLiquidity = useCallback(async () => {
+    setIsLoadingLiquidity(true);
+    try {
+      const res = await fetch('/api/token-liquidity');
+      if (!res.ok) return;
+      const data = await res.json();
+      const map: typeof liquidityMap = {};
+      (data.tokens || []).forEach((e: { address: string; liquidityUsd: number; dex: string; pair: string | null; poolLiquid: boolean }) => {
+        map[e.address.toLowerCase()] = { liquidityUsd: e.liquidityUsd, dex: e.dex, pair: e.pair, poolLiquid: e.poolLiquid };
+      });
+      setLiquidityMap(map);
+    } catch (err) {
+      console.error('Error fetching liquidity:', err);
+    } finally {
+      setIsLoadingLiquidity(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (step === 4) fetchLiquidity();
+  }, [step, fetchLiquidity]);
+
   const totalAllocation = selectedTokenObjs.reduce((sum, t) => sum + (tokenConfigs[t.symbol]?.allocationPct || 0), 0);
   const maxTokensReached = selectedTokens.length >= MAX_TOKENS;
 
@@ -337,10 +363,17 @@ const [deploymentTx, setDeploymentTx] = useState<string | null>(null);
     }));
   };
 
-  const tokensToShow = showAllTokens ? ALL_TOKENS : ALL_TOKENS.filter(t => {
+  const LIQ = liquidityMap;
+  const isLiquid = (t: { address: string }) => {
+    const e = LIQ[t.address.toLowerCase()];
+    return !e || e.poolLiquid; // sin datos => no bloquear (fallback whitelist)
+  };
+  // Tokens seleccionados SIEMPRE visibles (aunque el filtro del perfil o de liquidez no los incluya)
+  const selectedTokensList = ALL_TOKENS.filter(t => selectedTokens.includes(t.symbol) && !isLiquid(t));
+  const tokensToShow = (showAllTokens ? ALL_TOKENS : ALL_TOKENS.filter(t => {
     const type = INVESTOR_TYPES.find(it => it.id === investorType);
     return type && type.tokens.includes(t.symbol);
-  });
+  })).filter(isLiquid);
   const totalPages = Math.ceil(tokensToShow.length / TOKENS_PER_PAGE);
   const paginatedTokens = tokensToShow.slice(tokenPage * TOKENS_PER_PAGE, (tokenPage + 1) * TOKENS_PER_PAGE);
 
@@ -567,9 +600,30 @@ const handleStart = async () => {
                 <h2 className="font-serif-display text-2xl font-medium tracking-tight text-[#0C1424] mb-1">Tus tokens</h2>
                 <p className="text-xs text-ink-light" style={{ fontFamily: 'var(--font-inter)' }}>
                  Selecciona maximo {MAX_TOKENS} tokens. <span className={`font-bold ${maxTokensReached ? 'text-red-500' : 'text-[#2540EB]'}`}>{selectedTokens.length}/{MAX_TOKENS}</span> seleccionados.
+                 {isLoadingLiquidity ? <span className="ml-2 text-ink-muted">Verificando liquidez en DEXs...</span> : <span className="ml-2 text-ink-muted">Solo se muestran tokens con liquidez verificada en DEX.</span>}
                 </p>
               </div>
               <div className="flex-1 overflow-y-auto min-h-0">
+                {/* Seleccionados: siempre visibles, incluso fuera del filtro */}
+                {selectedTokens.length > 0 && (
+                  <div className="mb-3 rounded-xl border border-[#2540EB]/20 bg-[#2540EB]/5 px-3 py-2.5">
+                    <div className="text-[9px] font-bold uppercase tracking-wider text-[#2540EB] mb-2" style={{ fontFamily: 'var(--font-inter)' }}>
+                      Seleccionados ({selectedTokens.length}/{MAX_TOKENS})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedTokensList.map((token) => (
+                        <button key={token.symbol}
+                          onClick={() => setSelectedTokens(selectedTokens.filter(s => s !== token.symbol))}
+                          className="flex items-center gap-1.5 rounded-full bg-white border border-stone-200 pl-1 pr-2 py-1 hover:border-red-300 hover:bg-red-50 transition group"
+                          title="Click para quitar">
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white" style={{ backgroundColor: token.color }}>{token.symbol.slice(0, 2)}</span>
+                          <span className="text-[10px] font-semibold text-[#0C1424]">{token.symbol}</span>
+                          <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-stone-200 text-stone-500 group-hover:bg-red-200 group-hover:text-red-600 text-[8px]">✕</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pb-2">
                   {paginatedTokens.map((token) => {
                     const isSelected = selectedTokens.includes(token.symbol);
@@ -598,6 +652,15 @@ const handleStart = async () => {
                           <div className="flex items-center gap-1">
                             <span className="text-[8px] font-medium uppercase tracking-wider rounded px-1.5 py-0.5 text-white" style={{ backgroundColor: CHAIN_COLORS[token.chain] || '#999' }}>{token.chain}</span>
                             <span className="text-[8px] text-ink-muted uppercase">{token.category}</span>
+                            {(() => {
+                              const e = liquidityMap[token.address.toLowerCase()];
+                              if (!e) return null;
+                              return (
+                                <span className={`text-[8px] font-bold rounded px-1.5 py-0.5 ${e.poolLiquid ? 'text-green-700 bg-green-50 border border-green-200' : 'text-amber-700 bg-amber-50 border border-amber-200'}`}>
+                                  {e.poolLiquid ? `Liq $${e.liquidityUsd >= 1000 ? (e.liquidityUsd / 1000).toFixed(1) + 'k' : e.liquidityUsd}` : 'Liqa baja'}
+                                </span>
+                              );
+                            })()}
                           </div>
                         </button>
                         <button onClick={() => setInfoToken(infoToken === token.symbol ? null : token.symbol)} className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full text-stone-300 hover:text-[#2540EB] transition-colors"><Info className="h-3 w-3" /></button>

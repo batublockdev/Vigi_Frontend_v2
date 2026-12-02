@@ -167,6 +167,7 @@ export const VAULT_MANAGE_ABI = parseAbi([
   'function updateAllocation(address _token, uint256 _newAllocationBps) external',
   'function updateRiskConfig(address _token, uint256 _stopLossBps, uint256 _takeProfitBps) external',
   'function SellAssetOwner(address _token) external',
+  'function removeAsset(address _removedToken) external',
   'function selltokenAll(bytes[] _path) external',
 ]);
 

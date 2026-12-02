@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Loader2, CheckCircle2, AlertCircle, ExternalLink, TrendingDown, Trash2, Save, Plus, LogOut } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertCircle, ExternalLink, TrendingDown, Trash2, Save, Plus, LogOut, Minus } from 'lucide-react';
 import { publicClient, getViemWalletClient, VAULT_MANAGE_ABI, VAULT_ADD_ASSET_ABI, VAULT_WITHDRAW_ABI } from '@/lib/web3';
 import { ALL_TOKENS } from '@/lib/tokens';
 import { type Address } from 'viem';
@@ -122,6 +122,10 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
   /** Retira TODO el balance del token del vault a la wallet del owner (withdrawAsset) */
   const handleWithdraw = (r: ManagedAsset) =>
     sendTxWithAbi('withdrawAsset', VAULT_WITHDRAW_ABI, [r.address], `withdraw:${r.address}`);
+
+  /** Elimina el token del vault (removeAsset) — debe estar en balance 0 */
+  const handleRemoveAsset = (r: ManagedAsset) =>
+    sendTx('removeAsset', [r.address], `remove:${r.address}`);
 
   const handleAddAsset = async () => {
     if (!vaultAddress || !walletAddress) return;
@@ -305,6 +309,14 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
                     className="rounded-lg bg-[#2540EB]/5 border border-[#2540EB]/20 p-1.5 text-[#2540EB] hover:bg-[#2540EB]/10 disabled:opacity-40"
                   >
                     {busyFor(`withdraw:${r.address}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    onClick={() => handleRemoveAsset(r)}
+                    disabled={busyFor(`remove:${r.address}`) || busyFor('sell-all')}
+                    title={`Remover ${r.symbol} del vault (removeAsset)`}
+                    className="rounded-lg bg-stone-100 border border-stone-200/60 p-1.5 text-stone-600 hover:bg-stone-200 disabled:opacity-40"
+                  >
+                    {busyFor(`remove:${r.address}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Minus className="h-3.5 w-3.5" />}
                   </button>
                   <button
                     onClick={() => handleSell(r)}

@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Loader2, CheckCircle2, AlertCircle, ExternalLink, TrendingDown, TrendingUp, Trash2, Save, Plus } from 'lucide-react';
-import { publicClient, getViemWalletClient, VAULT_MANAGE_ABI, VAULT_ADD_ASSET_ABI } from '@/lib/web3';
+import { Loader2, CheckCircle2, AlertCircle, ExternalLink, TrendingDown, Trash2, Save, Plus, LogOut } from 'lucide-react';
+import { publicClient, getViemWalletClient, VAULT_MANAGE_ABI, VAULT_ADD_ASSET_ABI, VAULT_WITHDRAW_ABI } from '@/lib/web3';
 import { ALL_TOKENS } from '@/lib/tokens';
 import { type Address } from 'viem';
 
@@ -30,7 +30,8 @@ interface VaultManageModalProps {
  * Modal de gestión del vault:
  * - Editar allocation % / stop loss % / take profit % por token (updateAllocation + updateRiskConfig)
  * - Vender un token individual (SellAssetOwner)
- * - Vender todo el portafolio (SellAssetOwner iterando los tokens)
+ * - Retirar un token individual sin venderlo (withdrawAsset — transfiere el balance del vault al owner)
+ * - Vender todo el portafolio en 1 tx (selltokenAll)
  */
 export const VaultManageModal: React.FC<VaultManageModalProps> = ({
   isOpen,
@@ -77,7 +78,7 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
   const dirty = (r: ManagedAsset, orig: ManagedAsset) =>
     r.allocationPct !== orig.allocationPct || r.stopLossPct !== orig.stopLossPct || r.takeProfitPct !== orig.takeProfitPct;
 
-  const sendTx = useCallback(async (fnName: string, args: any[], key: string) => {
+  const sendTxWithAbi = useCallback(async (fnName: string, abi: any, args: any[], key: string) => {
     if (!vaultAddress || !walletAddress) return;
     setTxKey(key);
     setTxState('waiting');
@@ -88,7 +89,7 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
       const walletClient = getViemWalletClient(provider);
       const hash = await walletClient.writeContract({
         address: vaultAddress as Address,
-        abi: VAULT_MANAGE_ABI,
+        abi,
         functionName: fnName as any,
         args: args as any,
         account: walletAddress as Address,
@@ -103,6 +104,10 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
     }
   }, [vaultAddress, walletAddress]);
 
+  const sendTx = useCallback((fnName: string, args: any[], key: string) => {
+    return sendTxWithAbi(fnName, VAULT_MANAGE_ABI, args, key);
+  }, [sendTxWithAbi]);
+
   const busyFor = (key: string) => txKey === key && txState === 'waiting';
 
   const handleSaveAllocation = (r: ManagedAsset) =>
@@ -113,6 +118,10 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
 
   const handleSell = (r: ManagedAsset) =>
     sendTx('SellAssetOwner', [r.address], `sell:${r.address}`);
+
+  /** Retira TODO el balance del token del vault a la wallet del owner (withdrawAsset) */
+  const handleWithdraw = (r: ManagedAsset) =>
+    sendTxWithAbi('withdrawAsset', VAULT_WITHDRAW_ABI, [r.address], `withdraw:${r.address}`);
 
   const handleAddAsset = async () => {
     if (!vaultAddress || !walletAddress) return;
@@ -179,17 +188,13 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
 
   const handleSellAll = async () => {
     setConfirmSellAll(false);
-    for (const r of rows) {
-      // Vender uno por uno; si uno falla, continuar con el resto
-      try {
-        await sendTx('SellAssetOwner', [r.address], 'sell-all');
-        // pequena espera entre txs
-        await new Promise((res) => setTimeout(res, 1500));
-      } catch {
-        // sendTx ya registra el error; continuamos
-      }
+    // selltokenAll: 1 sola tx, liquida todos los tokens a USDT y resetea posiciones
+    try {
+      await sendTxWithAbi('selltokenAll', VAULT_MANAGE_ABI, [[]], 'sell-all');
+      onDone?.();
+    } catch {
+      // sendTxWithAbi ya registra el error
     }
-    if (txState !== 'error') onDone?.();
   };
 
   if (!isOpen) return null;
@@ -226,7 +231,7 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
           <div className="rounded-xl bg-amber-50 border border-amber-200/60 p-4 mb-4">
             <p className="text-xs text-amber-800 font-semibold mb-1">¿Vender TODO el portafolio?</p>
             <p className="text-[11px] text-amber-800 mb-3">
-              Se ejecutará una venta por cada token ({rows.length} transacciones). El USDT quedará en el vault.
+              Se ejecutará selltokenAll (1 sola transacción). Todos los tokens se convierten a USDT y quedan en el vault (luego puedes retirarlos con withdrawAssetUsdt).
             </p>
             <div className="flex gap-2">
               <button
@@ -246,19 +251,19 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
         {/* Tabla de tokens */}
         <div className="rounded-xl border border-stone-200/60 overflow-hidden">
           {/* Header row */}
-          <div className="grid grid-cols-[1.4fr_repeat(3,0.8fr)_0.6fr] gap-2 px-4 py-2.5 bg-[#F5F5F4] text-[9px] font-bold uppercase tracking-wider text-[#6B7280]">
+          <div className="grid grid-cols-[1.4fr_repeat(3,0.7fr)_1fr] gap-2 px-4 py-2.5 bg-[#F5F5F4] text-[9px] font-bold uppercase tracking-wider text-[#6B7280]">
             <span>Token</span>
             <span className="text-center">Allocation %</span>
             <span className="text-center">Stop-Loss %</span>
             <span className="text-center">Take-Prft %</span>
-            <span className="text-center">Ventas</span>
+            <span className="text-center">Retirar / Vender</span>
           </div>
 
           {rows.map((r, idx) => {
             const orig = assets[idx];
             const rowDirty = dirty(r, orig);
             return (
-              <div key={r.address} className="grid grid-cols-[1.4fr_repeat(3,0.8fr)_0.6fr] gap-2 px-4 py-3 border-t border-stone-100 items-center">
+              <div key={r.address} className="grid grid-cols-[1.4fr_repeat(3,0.7fr)_1fr] gap-2 px-4 py-3 border-t border-stone-100 items-center">
                 {/* Token */}
                 <div>
                   <p className="text-xs font-bold text-[#0C1424]">{r.symbol}</p>
@@ -293,6 +298,14 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
                 />
                 {/* Acciones */}
                 <div className="flex items-center justify-center gap-1">
+                  <button
+                    onClick={() => handleWithdraw(r)}
+                    disabled={busyFor(`withdraw:${r.address}`) || busyFor('sell-all')}
+                    title={`Retirar ${parseFloat(r.balance).toFixed(4)} ${r.symbol} del vault (sin vender)`}
+                    className="rounded-lg bg-[#2540EB]/5 border border-[#2540EB]/20 p-1.5 text-[#2540EB] hover:bg-[#2540EB]/10 disabled:opacity-40"
+                  >
+                    {busyFor(`withdraw:${r.address}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
+                  </button>
                   <button
                     onClick={() => handleSell(r)}
                     disabled={busyFor(`sell:${r.address}`) || busyFor('sell-all')}

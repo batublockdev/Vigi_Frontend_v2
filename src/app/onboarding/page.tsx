@@ -6,7 +6,7 @@ import Link from 'next/link';
 import {
   ArrowLeft, ArrowRight, Check, User, Coins, Shield, PieChart,
   Wallet, AlertCircle, Plus, Minus, Info, TrendingUp, Gem, Globe,
-  Loader2,
+  Loader2, AlertTriangle,
 } from 'lucide-react';
 import { ALL_TOKENS, INVESTOR_TYPES, CHAIN_COLORS, MAX_TOKENS } from '@/lib/tokens';
 import { MetaMaskLogo } from '@/components/CoinLogos';
@@ -548,6 +548,19 @@ const handleStart = async () => {
                   className="w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm text-[#0C1424] placeholder-stone-300 outline-none transition focus:border-[#2540EB] focus:ring-2 focus:ring-[#2540EB]/10"
                   style={{ fontFamily: 'var(--font-inter)' }}
                   onKeyDown={(e) => e.key === 'Enter' && canProceed() && nextStep()} />
+                {/* Disclaimer de riesgos */}
+                <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-left">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-[11px] font-semibold text-amber-800 mb-1" style={{ fontFamily: 'var(--font-inter)' }}>Aviso importante sobre riesgos</p>
+                      <p className="text-[11px] leading-relaxed text-amber-800/90" style={{ fontFamily: 'var(--font-inter)' }}>
+                        Vigi es una <strong>cartera individual automatizada</strong>, no es un fondo de inversión ni un producto financiero regulado. Los fondos son administrados por un agente de IA a través de smart contracts on-chain, por lo que pueden estar expuestos a riesgos de mercado, fallos de software, explotaciones de seguridad (hacks), pérdida de claves o fallas de la red blockchain. <strong>La pérdida total del capital invertido es posible.</strong> Invierte únicamente lo que puedas permitirte perder.
+                      </p>
+                      <p className="text-[10px] mt-2 text-amber-700/80" style={{ fontFamily: 'var(--font-inter)' }}>Al continuar, reconoces y aceptas estos riesgos.</p>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}

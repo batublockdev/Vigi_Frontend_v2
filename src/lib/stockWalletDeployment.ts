@@ -48,10 +48,6 @@ const WBNB =
 const ADGENT =
   '0xf43ea1700E117e9c456690514Db9C5b1405EC5E5' as Address;
 
-const ADGENT_CONTRACT = '0xf43ea1700E117e9c456690514Db9C5b1405EC5E5' as Address;
-
-const ADGENT_PERCENTAGE = 0n;
-
 // --------------------------------------------------
 // Helpers
 // --------------------------------------------------
@@ -222,10 +218,9 @@ export async function deployStockWallet(
       POOL_MANAGER,
       V4_SCANNER,
 
-      // Agente
+      // Agente (ADGENT_ROLE) + Admin (ADMIN_ROLE — pauseTrading/unpauseTrading) = el usuario que deploya
       ADGENT,
-      ADGENT_CONTRACT,
-      ADGENT_PERCENTAGE,
+      account,
 
       // Configuración seleccionada por el usuario
       tokenAllocation,

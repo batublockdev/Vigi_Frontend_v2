@@ -15,7 +15,6 @@ import {
   UNISWAP_V3_FACTORY,
   UNIVERSAL_ROUTER,
   PERMIT2,
-  UNISWAP_V3_QUOTER,
   V4_SCANNER
 } from '@/lib/web3';
 
@@ -47,6 +46,10 @@ const WBNB =
 // Agente configurado en ConstantsBnb.sol
 const ADGENT =
   '0xf43ea1700E117e9c456690514Db9C5b1405EC5E5' as Address;
+
+  // Agente configurado en ConstantsBnb.sol
+const ADMIN =
+  '0x5CE3bA750E63Bd990876Ed504cE2B2A6f21DA06f' as Address;
 
 // --------------------------------------------------
 // Helpers
@@ -211,7 +214,6 @@ export async function deployStockWallet(
       UNISWAP_V3_FACTORY,
       UNIVERSAL_ROUTER,
       PERMIT2,
-      UNISWAP_V3_QUOTER,
 
       // Uniswap V4
       UNISWAP_V4_QUOTER,
@@ -220,7 +222,7 @@ export async function deployStockWallet(
 
       // Agente (ADGENT_ROLE) + Admin (ADMIN_ROLE — pauseTrading/unpauseTrading) = el usuario que deploya
       ADGENT,
-      account,
+      ADMIN,
 
       // Configuración seleccionada por el usuario
       tokenAllocation,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Loader2, CheckCircle2, AlertCircle, ExternalLink, TrendingDown, Trash2, Save, Plus, LogOut, Minus } from 'lucide-react';
 import { publicClient, getViemWalletClient, VAULT_MANAGE_ABI, VAULT_ADD_ASSET_ABI, VAULT_WITHDRAW_ABI } from '@/lib/web3';
 import { ALL_TOKENS } from '@/lib/tokens';
@@ -55,10 +55,29 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
   const [newSl, setNewSl] = useState(5);
   const [newTp, setNewTp] = useState(10);
 
-  // Inicializar filas editables desde assets
+  // Referencia al snapshot de assets con el que se abrió el modal (no pisar ediciones del usuario)
+  const originalRef = useRef<ManagedAsset[]>([]);
+
+  // Solo inicializar filas al abrir. Si `assets` cambia (polling del dashboard),
+  // conservar las filas que el usuario ya editó (dirty) y actualizar solo las limpias.
   useEffect(() => {
     if (isOpen) {
-      setRows(assets.map((a) => ({ ...a })));
+      setRows((prev) => {
+        const wasClosed = prev.length === 0;
+        const source = wasClosed ? assets : assets;
+        if (wasClosed) {
+          originalRef.current = assets.map((a) => ({ ...a }));
+          return assets.map((a) => ({ ...a }));
+        }
+        return assets.map((a) => {
+          const orig = originalRef.current.find((o) => o.address === a.address) || a;
+          const cur = prev.find((p) => p.address === a.address);
+          if (cur && (cur.allocationPct !== orig.allocationPct || cur.stopLossPct !== orig.stopLossPct || cur.takeProfitPct !== orig.takeProfitPct)) {
+            return cur; // conserva lo que el usuario escribió
+          }
+          return { ...a };
+        });
+      });
       setTxState('idle');
       setTxKey(null);
       setError(null);
@@ -279,7 +298,7 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
                   min={0}
                   max={100}
                   value={r.allocationPct}
-                  onChange={(e) => updateRow(r.address, 'allocationPct', Math.max(0, Math.min(100, Number(e.target.value))))}
+                  onChange={(e) => updateRow(r.address, 'allocationPct', e.target.value === '' ? 0 : Math.max(0, Math.min(100, Number(e.target.value))))}
                   className="w-full rounded-lg border border-stone-200/60 px-2 py-1.5 text-xs text-center text-[#0C1424] outline-none focus:border-[#2540EB]/50"
                 />
                 {/* Stop loss */}

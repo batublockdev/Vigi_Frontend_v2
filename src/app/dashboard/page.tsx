@@ -259,12 +259,14 @@ export default function DashboardPage() {
     return () => clearInterval(interval);
   }, [fetchRedisData]);
 
+  // Polling pausado mientras el modal de gestión esté abierto (evita pisar ediciones del usuario)
   useEffect(() => {
+    if (isManageModalOpen) return;
     const interval = setInterval(() => {
       fetchData(false);
     }, 15000);
     return () => clearInterval(interval);
-  }, [fetchData]);
+  }, [fetchData, isManageModalOpen]);
 
   // === Recalcular posiciones cuando rawAssets o redisPrices cambien ===
   useEffect(() => {

@@ -112,6 +112,7 @@ export const VaultManageModal: React.FC<VaultManageModalProps> = ({
         functionName: fnName as any,
         args: args as any,
         account: walletAddress as Address,
+        gas: 300000n, // evita estimaciones fallidas de RPCs con cap bajo (Infura BSC)
       });
       setTxHash(hash);
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
